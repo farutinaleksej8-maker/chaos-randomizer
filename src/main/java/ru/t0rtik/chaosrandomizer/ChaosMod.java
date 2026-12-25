@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -26,6 +27,7 @@ public final class ChaosMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Swords.register();
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !events.protects(entity));
 		// Игра начинается сразу при входе в мир; таймер идёт, только пока есть игроки.
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			scheduler = new Scheduler(INTERVAL, new Random());

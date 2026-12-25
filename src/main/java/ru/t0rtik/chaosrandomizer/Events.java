@@ -83,10 +83,14 @@ final class Events {
 		// статисты: не взрываются, не торгуют с места и не дают лута
 		if (id.equals("creeper_ring") || id.equals("dance_wave") || id.equals("chicken_parade")) {
 			for (Entity entity : spawned) {
-				entity.setInvulnerable(true);
 				if (entity instanceof Mob mob && !id.equals("chicken_parade")) mob.setNoAi(true);
 			}
 		}
+	}
+
+	/** Статисты мирных событий и криперы кольца не получают урон. */
+	boolean protects(Entity entity) {
+		return active != null && !active.equals("zombie_steps") && spawned.contains(entity);
 	}
 
 	boolean choose(ServerPlayer player, int option) {
