@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "chaosrandomizer",
+	"version": "${version}",
+	"name": "Chaos Randomizer RPG",
+	"description": "Случайные события в мире",
+	"environment": "*",
+	"entrypoints": { "main": ["ru.t0rtik.chaosrandomizer.ChaosMod"] },
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
