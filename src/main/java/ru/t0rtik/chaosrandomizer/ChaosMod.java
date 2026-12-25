@@ -15,7 +15,7 @@ import net.minecraft.commands.CommandPermissionLevels;
 
 // shortcut: тексты и интервал зашиты в код; конфиг и ru_ru/en_us появятся вместе с GUI.
 public final class ChaosMod implements ModInitializer {
-	private static final int INTERVAL = 20 * 120;
+	private static final int INTERVAL = 20 * 60;
 
 	private final Events events = new Events();
 	private Scheduler scheduler;
@@ -27,16 +27,17 @@ public final class ChaosMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Swords.register();
+		upgrader.register();
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !events.protects(entity));
 		// Игра начинается сразу при входе в мир; таймер идёт, только пока есть игроки.
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-			scheduler = new Scheduler(INTERVAL, new Random());
+			scheduler = new Scheduler(INTERVAL, 100, new Random());
 			running = true;
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> events.stop());
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			events.tick(server);
-			if (running && events.active() == null && server.getPlayerList().getPlayerCount() > 0 && scheduler.tick()) {
+			if (running && server.getPlayerList().getPlayerCount() > 0 && scheduler.tick()) {
 				List<String> all = new ArrayList<>(Events.GOOD);
 				all.addAll(Events.BAD);
 				all.addAll(Events.MEME);

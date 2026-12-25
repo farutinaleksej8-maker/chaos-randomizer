@@ -12,6 +12,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -26,7 +27,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ToolMaterial;
 
-/** Мечи 001-010 из ТЗ. Эффект срабатывает после нанесённого удара (не добивающего). */
+/** Мечи 001-020 из ТЗ. Эффект срабатывает после нанесённого удара (не добивающего). */
 // shortcut: текстуры ванильные; свои модели нужны по ТЗ. Откаты и счётчики не переживают перезапуск.
 final class Swords {
 	static final Map<String, Item> ALL = new java.util.LinkedHashMap<>();
@@ -34,7 +35,7 @@ final class Swords {
 	private static final Map<String, Integer> HITS = new HashMap<>();
 
 	static void register() {
-		for (String name : List.of("god", "dragon", "lightning", "vampire", "darkness", "frog", "slime", "lava", "ice", "time")) {
+		for (String name : List.of("god", "dragon", "lightning", "vampire", "darkness", "frog", "slime", "lava", "ice", "time", "gravity", "blast", "slap", "sigma", "sky", "ghost", "poison", "blackhole", "netherite_x", "chaos")) {
 			ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("chaosrandomizer", "sword_" + name));
 			Item item = new Item(new Item.Properties().setId(key).sword(ToolMaterial.DIAMOND, 3.0F, -2.4F));
 			Registry.register(BuiltInRegistries.ITEM, key, item);
@@ -57,7 +58,7 @@ final class Swords {
 			case "god" -> {
 				if (ready(player, name, 45)) {
 					for (int y = 0; y < 12; y++) level.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY() + y, target.getZ(), 4, 0.1, 0.3, 0.1, 0);
-					target.hurtServer(level, level.damageSources().magic(), 20);
+					bonus(level, target, 20);
 				}
 			}
 			case "dragon" -> {
@@ -103,7 +104,81 @@ final class Swords {
 					for (Mob mob : enemies(level, player, 8)) effect(mob, MobEffects.SLOWNESS, 3, 4);
 				}
 			}
+			case "gravity" -> {
+				if (taken >= 5 && ready(player, name, 8)) pull(level, target, 6);
+			}
+			case "blast" -> {
+				if (ready(player, name, 6)) {
+					level.sendParticles(ParticleTypes.EXPLOSION, target.getX(), target.getY() + 1, target.getZ(), 3, 0.5, 0.5, 0.5, 0);
+					for (Mob mob : enemies(level, target, 4)) {
+						mob.hurtServer(level, level.damageSources().magic(), 6);
+						mob.push((mob.getX() - target.getX()) * 0.3, 0.5, (mob.getZ() - target.getZ()) * 0.3);
+					}
+				}
+			}
+			case "slap" -> {
+				if (level.getRandom().nextInt(8) == 0) {
+					level.sendParticles(ParticleTypes.HEART, target.getX(), target.getY() + 2, target.getZ(), 6, 0.4, 0.3, 0.4, 0);
+					player.sendOverlayMessage(Component.literal("МЯУ!"));
+					bonus(level, target, 10);
+				}
+			}
+			case "sigma" -> {
+				if (nth(player, name, 4)) {
+					effect(player, MobEffects.GLOWING, 5, 0);
+					bonus(level, target, 14);
+				}
+			}
+			case "sky" -> {
+				if (ready(player, name, 10)) {
+					effect(target, MobEffects.GLOWING, 6, 0);
+					level.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY() + 3, target.getZ(), 20, 0.1, 1.5, 0.1, 0);
+					bonus(level, target, 12);
+				}
+			}
+			case "ghost" -> {
+				if (ready(player, name, 10)) {
+					effect(player, MobEffects.SPEED, 2, 3);
+					effect(player, MobEffects.RESISTANCE, 2, 1);
+				}
+			}
+			case "poison" -> effect(target, MobEffects.POISON, 4, 0);
+			case "blackhole" -> {
+				if (ready(player, name, 20)) {
+					level.sendParticles(ParticleTypes.PORTAL, target.getX(), target.getY() + 1, target.getZ(), 80, 1, 1, 1, 0.5);
+					pull(level, target, 7);
+					for (Mob mob : enemies(level, target, 7)) mob.hurtServer(level, level.damageSources().magic(), 6);
+				}
+			}
+			case "netherite_x" -> {
+				if (nth(player, name, 3)) target.push(0, 0.6, 0);
+			}
+			case "chaos" -> {
+				switch (level.getRandom().nextInt(6)) {
+					case 0 -> target.igniteForSeconds(3);
+					case 1 -> effect(target, MobEffects.SLOWNESS, 3, 3);
+					case 2 -> {
+						level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + 1, target.getZ(), 20, 0.3, 0.6, 0.3, 0);
+						bonus(level, target, 11);
+					}
+					case 3 -> target.push(0, 0.6, 0);
+					case 4 -> player.heal(1);
+					default -> effect(target, MobEffects.GLOWING, 6, 0);
+				}
+			}
 			default -> { }
+		}
+	}
+
+	/** Доп. урон по только что ударенной цели: без сброса неуязвимости он бы почти пропал. */
+	private static void bonus(ServerLevel level, LivingEntity target, float amount) {
+		target.invulnerableTime = 0;
+		target.hurtServer(level, level.damageSources().magic(), amount);
+	}
+
+	private static void pull(ServerLevel level, LivingEntity to, double radius) {
+		for (Mob mob : enemies(level, to, radius)) {
+			mob.push((to.getX() - mob.getX()) * 0.25, 0.2, (to.getZ() - mob.getZ()) * 0.25);
 		}
 	}
 

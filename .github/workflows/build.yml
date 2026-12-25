@@ -9,7 +9,7 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - run: javac -d /tmp/t src/main/java/ru/t0rtik/chaosrandomizer/Scheduler.java src/main/java/ru/t0rtik/chaosrandomizer/Chance.java test/SchedulerTest.java && java -ea -cp /tmp/t SchedulerTest
+      - run: javac -d /tmp/t src/main/java/ru/t0rtik/chaosrandomizer/Scheduler.java src/main/java/ru/t0rtik/chaosrandomizer/Chance.java src/main/java/ru/t0rtik/chaosrandomizer/Zones.java test/SchedulerTest.java && java -ea -cp /tmp/t SchedulerTest
       - run: sh gradlew build
       - uses: actions/upload-artifact@v7
         with:

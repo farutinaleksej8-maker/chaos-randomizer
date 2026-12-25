@@ -27,8 +27,8 @@ import net.minecraft.world.phys.Vec3;
 /** Одно активное событие за раз. Всё, что оно создало, удаляется в stop(). */
 // shortcut: временные мобы помнятся только в памяти; после краша или выгрузки чанка они останутся. Пометить тегом и чистить при загрузке.
 final class Events {
-	static final List<String> GOOD = List.of("heal", "boost", "meteor", "choice");
-	static final List<String> BAD = List.of("zombie_steps", "creeper_ring");
+	static final List<String> GOOD = List.of("heal", "boost", "meteor", "choice", "rune_hunt");
+	static final List<String> BAD = List.of("zombie_steps", "creeper_ring", "skeleton_rhythm", "phantom_shadow", "crossfire", "witch_roulette", "hot_plates");
 	static final List<String> MEME = List.of("chicken_parade", "dance_wave");
 
 	private final List<Entity> spawned = new ArrayList<>();
@@ -36,6 +36,7 @@ final class Events {
 	private String active;
 	private final List<UUID> chosen = new ArrayList<>();
 	private Vec3 center;
+	private int runes;
 	private int age;
 
 	String active() {
@@ -70,6 +71,12 @@ final class Events {
 				case "meteor" -> say(player, "Метеорит! Найдите столб огня и добегите первым, 60 с");
 				case "creeper_ring" -> say(player, "Кольцо криперов сжимается. Оставайтесь внутри!");
 				case "dance_wave" -> say(player, "Танцевальная волна!");
+				case "rune_hunt" -> say(player, "Соберите 3 руны по зелёным огням, 55 с");
+				case "skeleton_rhythm" -> say(player, "Залпы по ритму: уходите с подсвеченных клеток");
+				case "phantom_shadow" -> say(player, "Фантомы бьют по тени: не стойте на месте");
+				case "crossfire" -> say(player, "Перекрёстный огонь: держитесь чистого коридора");
+				case "witch_roulette" -> say(player, "Встаньте на руну того цвета, что назовут ведьмы");
+				case "hot_plates" -> say(player, "Горячие плиты: уходите с огня до вспышки");
 				default -> throw new IllegalArgumentException(id);
 			}
 		}
@@ -80,6 +87,22 @@ final class Events {
 		}
 		if (id.equals("creeper_ring")) for (int i = 0; i < 10; i++) spawn(list.getFirst(), EntityTypes.CREEPER, 10);
 		if (id.equals("dance_wave")) for (int i = 0; i < 8; i++) spawn(list.getFirst(), EntityTypes.VILLAGER, 5);
+		if (id.equals("rune_hunt")) {
+			runes = 0;
+			nextRune(level);
+		}
+		var extra = switch (id) {
+			case "skeleton_rhythm" -> EntityTypes.SKELETON;
+			case "phantom_shadow" -> EntityTypes.PHANTOM;
+			case "crossfire" -> EntityTypes.PILLAGER;
+			case "witch_roulette" -> EntityTypes.WITCH;
+			case "hot_plates" -> EntityTypes.MAGMA_CUBE;
+			default -> null;
+		};
+		if (extra != null) {
+			for (int i = 0; i < 4; i++) spawn(list.getFirst(), extra, 9);
+			for (Entity entity : spawned) if (entity instanceof Mob mob) mob.setNoAi(true);
+		}
 		// статисты: не взрываются, не торгуют с места и не дают лута
 		if (id.equals("creeper_ring") || id.equals("dance_wave") || id.equals("chicken_parade")) {
 			for (Entity entity : spawned) {
@@ -107,7 +130,8 @@ final class Events {
 		int duration = switch (active) {
 			case "zombie_steps" -> 20 * 65;
 			case "chicken_parade", "choice" -> 20 * 30;
-			case "meteor", "creeper_ring" -> 20 * 60;
+			case "meteor", "creeper_ring", "skeleton_rhythm", "phantom_shadow", "crossfire", "witch_roulette", "hot_plates" -> 20 * 58;
+			case "rune_hunt" -> 20 * 55;
 			case "dance_wave" -> 20 * 20;
 			default -> 20;
 		};
@@ -126,6 +150,8 @@ final class Events {
 					dancer.setPos(dancer.getX(), dancer.getY() + hop, dancer.getZ());
 				}
 			}
+			case "rune_hunt" -> runeHunt(server);
+			case "skeleton_rhythm", "phantom_shadow", "crossfire", "witch_roulette", "hot_plates" -> strikes(server);
 			default -> { }
 		}
 	}
@@ -145,6 +171,67 @@ final class Events {
 				ServerLevel level = (ServerLevel) player.level();
 				player.hurtServer(level, level.damageSources().magic(), 2);
 				say(player, "Вне круга!");
+			}
+		}
+	}
+
+	// цикл 3 с: 2,9 с подсветка, затем удар. Урон не добивает.
+	private void strikes(MinecraftServer server) {
+		int cycle = age / 60;
+		boolean shadow = active.equals("phantom_shadow");
+		for (ServerPlayer player : players(server)) {
+			ServerLevel level = (ServerLevel) player.level();
+			if (shadow && age % 60 == 1) lastPos.put(player.getUUID(), player.position());
+			Vec3 mark = lastPos.get(player.getUUID());
+			if (age % 60 == 2 && active.equals("witch_roulette")) say(player, cycle % 2 == 0 ? "Ведьмы: ЗЕЛЁНАЯ руна!" : "Ведьмы: ФИОЛЕТОВАЯ руна!");
+			if (age % 10 == 0) {
+				if (shadow && mark != null) {
+					level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, mark.x, mark.y + 0.2, mark.z, 40, 1.2, 0.05, 1.2, 0);
+				} else if (active.equals("witch_roulette")) {
+					level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.x + 4, center.y + 0.5, center.z, 20, 0.6, 0.3, 0.6, 0);
+					level.sendParticles(ParticleTypes.WITCH, center.x - 4, center.y + 0.5, center.z, 20, 0.6, 0.3, 0.6, 0);
+				} else {
+					for (int x = -6; x <= 6; x++) {
+						for (int z = -6; z <= 6; z++) {
+							if (Zones.danger(active, x + 0.5, z + 0.5, cycle)) {
+								level.sendParticles(ParticleTypes.FLAME, center.x + x + 0.5, center.y + 0.1, center.z + z + 0.5, 1, 0, 0, 0, 0);
+							}
+						}
+					}
+				}
+			}
+			if (age % 60 != 59 || player.getHealth() <= 4) continue;
+			double dx = player.getX() - center.x;
+			double dz = player.getZ() - center.z;
+			boolean hit = shadow
+				? mark != null && Math.hypot(player.getX() - mark.x, player.getZ() - mark.z) < 3
+				// дальше 12 блоков игрок вышел из арены: не наказываем
+				: Math.hypot(dx, dz) < 12 && Zones.danger(active, dx, dz, cycle);
+			if (hit) player.hurtServer(level, level.damageSources().magic(), 3);
+		}
+	}
+
+	private void nextRune(ServerLevel level) {
+		double angle = level.getRandom().nextDouble() * Math.PI * 2;
+		center = center.add(Math.cos(angle) * 12, 0, Math.sin(angle) * 12);
+	}
+
+	private void runeHunt(MinecraftServer server) {
+		for (ServerPlayer player : players(server)) {
+			ServerLevel level = (ServerLevel) player.level();
+			if (age % 10 == 0) {
+				for (int y = -3; y < 8; y++) level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.x, center.y + y, center.z, 3, 0.2, 0.3, 0.2, 0);
+			}
+			if (Math.hypot(player.getX() - center.x, player.getZ() - center.z) < 2) {
+				if (++runes < 3) {
+					say(player, "Руна " + runes + " из 3");
+					nextRune(level);
+				} else {
+					level.addFreshEntity(new ItemEntity(level, player.getX(), player.getY(), player.getZ(), new ItemStack(Items.EMERALD, 12)));
+					say(player, "Все руны найдены!");
+					stop();
+				}
+				return;
 			}
 		}
 	}

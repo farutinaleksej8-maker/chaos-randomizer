@@ -10,10 +10,10 @@ public final class Scheduler {
 	private int left;
 	private String last;
 
-	public Scheduler(int interval, Random random) {
+	public Scheduler(int interval, int first, Random random) {
 		this.interval = interval;
 		this.random = random;
-		this.left = interval;
+		this.left = first;
 	}
 
 	/** true ровно в тот тик, когда пора запускать событие. */
