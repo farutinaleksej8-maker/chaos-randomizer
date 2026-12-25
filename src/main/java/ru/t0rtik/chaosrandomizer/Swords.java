@@ -58,7 +58,7 @@ final class Swords {
 			case "god" -> {
 				if (ready(player, name, 45)) {
 					for (int y = 0; y < 12; y++) level.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY() + y, target.getZ(), 4, 0.1, 0.3, 0.1, 0);
-					bonus(level, target, 20);
+					bonus(level, target, taken + 20);
 				}
 			}
 			case "dragon" -> {
@@ -120,20 +120,20 @@ final class Swords {
 				if (level.getRandom().nextInt(8) == 0) {
 					level.sendParticles(ParticleTypes.HEART, target.getX(), target.getY() + 2, target.getZ(), 6, 0.4, 0.3, 0.4, 0);
 					player.sendOverlayMessage(Component.literal("МЯУ!"));
-					bonus(level, target, 10);
+					bonus(level, target, taken + 10);
 				}
 			}
 			case "sigma" -> {
 				if (nth(player, name, 4)) {
 					effect(player, MobEffects.GLOWING, 5, 0);
-					bonus(level, target, 14);
+					bonus(level, target, taken + 14);
 				}
 			}
 			case "sky" -> {
 				if (ready(player, name, 10)) {
 					effect(target, MobEffects.GLOWING, 6, 0);
 					level.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY() + 3, target.getZ(), 20, 0.1, 1.5, 0.1, 0);
-					bonus(level, target, 12);
+					bonus(level, target, taken + 12);
 				}
 			}
 			case "ghost" -> {
@@ -159,7 +159,7 @@ final class Swords {
 					case 1 -> effect(target, MobEffects.SLOWNESS, 3, 3);
 					case 2 -> {
 						level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + 1, target.getZ(), 20, 0.3, 0.6, 0.3, 0);
-						bonus(level, target, 11);
+						bonus(level, target, taken + 11);
 					}
 					case 3 -> target.push(0, 0.6, 0);
 					case 4 -> player.heal(1);
@@ -170,9 +170,8 @@ final class Swords {
 		}
 	}
 
-	/** Доп. урон по только что ударенной цели: без сброса неуязвимости он бы почти пропал. */
+	/** Доп. урон сразу после удара: из-за неуязвимости проходит только разница с ударом, поэтому он прибавлен в amount. */
 	private static void bonus(ServerLevel level, LivingEntity target, float amount) {
-		target.invulnerableTime = 0;
 		target.hurtServer(level, level.damageSources().magic(), amount);
 	}
 
