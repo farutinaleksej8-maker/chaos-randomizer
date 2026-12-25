@@ -11,6 +11,12 @@ jobs:
           distribution: 'microsoft'
       - run: javac -d /tmp/t src/main/java/ru/t0rtik/chaosrandomizer/Scheduler.java src/main/java/ru/t0rtik/chaosrandomizer/Chance.java src/main/java/ru/t0rtik/chaosrandomizer/Zones.java test/SchedulerTest.java && java -ea -cp /tmp/t SchedulerTest
       - run: sh gradlew build
+      - name: server starts with the mod
+        run: |
+          mkdir -p run && echo eula=true > run/eula.txt
+          timeout 240 sh gradlew runServer --no-daemon > server.log 2>&1 || true
+          grep -E 'Done \(|chaos|Exception|ERROR|Caused by' server.log | head -60
+          grep -q 'Done (' server.log
       - uses: actions/upload-artifact@v7
         with:
           name: mod-jar
